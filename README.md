@@ -13,7 +13,7 @@ open source get $20. This is ours.
 
 ## Live
 
-See the deployment link in the repo description / the reply to Ash.
+**https://thruput-pulse-production.up.railway.app**
 
 ## How it works
 
