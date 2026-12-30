@@ -22,14 +22,19 @@ h1 .pulse{color:var(--accent)}
 .sub{color:var(--muted);margin-top:8px;max-width:560px;line-height:1.5;font-size:15px}
 .live{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;color:var(--muted);
   border:1px solid var(--line);border-radius:999px;padding:7px 13px;background:var(--panel)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+.live.warn{color:var(--warn);border-color:#713f12}
+.live.ok{color:var(--accent);border-color:#134e4a}
 .dot.on{background:var(--accent);box-shadow:0 0 0 0 rgba(94,234,212,.6);animation:ping 1.6s infinite}
 @keyframes ping{70%{box-shadow:0 0 0 9px rgba(94,234,212,0)}100%{box-shadow:0 0 0 0 rgba(94,234,212,0)}}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px}
 .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
   border-radius:16px;padding:16px}
 .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.big{font-family:var(--mono);font-size:clamp(22px,4vw,34px);margin-top:6px;font-weight:600}
+.big{font-family:var(--mono);font-size:clamp(24px,4.5vw,38px);margin-top:6px;font-weight:700;letter-spacing:-.02em}
+.card.hero{border-color:#134e4a;background:linear-gradient(180deg,#0f2a2e,var(--panel))}
+.card.hero .big{color:var(--accent);font-size:clamp(34px,6vw,52px);line-height:1.05}
+.unit{font-size:.45em;color:var(--muted);font-weight:500;margin-left:4px}
 .small{color:var(--muted);font-size:12.5px;margin-top:4px;line-height:1.45}
 .flash{animation:flash .7s}
 @keyframes flash{0%{color:var(--accent)}100%{color:var(--ink)}}
@@ -51,9 +56,14 @@ li .who{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:no
 .row .lab{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px}
 .row .lab b{font-weight:600}
 .tag{font-size:10px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);
-  border-radius:999px;padding:2px 8px;color:var(--muted);vertical-align:2px}
-footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
+  border-radius:999px;padding:2px 8px;color:var(--muted);vertical-align:2px;white-space:nowrap}
+.tag.live-tag{color:#06251f;background:var(--accent);border-color:var(--accent);font-weight:700}
+.tag.bench-tag{color:var(--accent2);border-color:#3730a3}
+footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7;border-top:1px solid var(--line);padding-top:16px}
+.empty{color:var(--muted);font-family:var(--mono);font-size:13px;padding:14px 2px;border-top:1px solid #16203a}
+.skel{animation:skel 1.4s ease-in-out infinite}
+@keyframes skel{50%{opacity:.35}}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}.wrap{padding:20px 14px 44px}.card{padding:13px}.panel{padding:14px}li{font-size:12px}}
 </style>
 </head>
 <body>
@@ -68,11 +78,11 @@ footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
   </header>
 
   <section class="grid">
-    <div class="card"><div class="label">Latest ledger</div><div class="big" id="seq">—</div>
+    <div class="card"><div class="label">Latest ledger</div><div class="big skel" id="seq">—</div>
       <div class="small" id="closed">waiting for the next close…</div></div>
     <div class="card"><div class="label">Transactions / ledger</div><div class="big" id="txcount">—</div>
       <div class="small" id="ops">operations included</div></div>
-    <div class="card"><div class="label">Live throughput</div><div class="big" id="tps">—</div>
+    <div class="card hero"><div class="label">Live throughput</div><div class="big"><span id="tps" class="skel">—</span><span class="unit">tx/s</span></div>
       <div class="small">transactions per second, rolling average of recent ledgers</div></div>
     <div class="card"><div class="label">Ledger close time</div><div class="big" id="closetime">—</div>
       <div class="small">seconds between the last two ledgers</div></div>
@@ -86,21 +96,21 @@ footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
   <div class="cols">
     <section class="panel">
       <h2>Payments landing now <span>— streamed from Horizon</span></h2>
-      <ul id="payments"><li><span class="who">listening…</span></li></ul>
+      <ul id="payments"><li class="empty skel" id="payEmpty">listening for the next payment…</li></ul>
     </section>
 
     <section class="panel">
       <h2>Why Thruput? <span>— honest numbers, labelled</span></h2>
       <div class="row">
-        <div class="lab"><span>Stellar mainnet, right now <span class="tag">live</span></span><b id="liveTps">— tx/s</b></div>
+        <div class="lab"><span>Stellar mainnet, right now <span class="tag live-tag">● live</span></span><b id="liveTps">— tx/s</b></div>
         <div class="bar"><i id="liveBar" style="width:2%;background:var(--accent)"></i></div>
       </div>
       <div class="row">
-        <div class="lab"><span>Project Thruput, 1 machine <span class="tag">benchmark</span></span><b>1.18M payments/s</b></div>
+        <div class="lab"><span>Project Thruput, 1 machine <span class="tag bench-tag">benchmark · FutureNet</span></span><b>1.18M payments/s</b></div>
         <div class="bar"><i style="width:17%;background:var(--accent2)"></i></div>
       </div>
       <div class="row">
-        <div class="lab"><span>Project Thruput, 8 machines <span class="tag">benchmark</span></span><b>7.02M payments/s</b></div>
+        <div class="lab"><span>Project Thruput, 8 machines <span class="tag bench-tag">benchmark · FutureNet</span></span><b>7.02M payments/s</b></div>
         <div class="bar"><i style="width:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))"></i></div>
       </div>
       <p class="small" style="margin-top:14px">Project Thruput is Stellar's experimental parallel
@@ -113,8 +123,9 @@ footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
   </div>
 
   <footer>
-    Built in one night for <a href="https://x.com/Ash_CTX" rel="noopener">Ash</a>'s realtime-on-Stellar
-    call, on <a href="https://stellar.org" rel="noopener">Project Thruput</a> energy.
+    Built in one night for <a href="https://x.com/Ash_CTX" rel="noopener">Ash Francis (@Ash_CTX)</a>'s
+    realtime-on-Stellar call, celebrating <a href="https://stellar.org" rel="noopener">Project Thruput</a>
+    by the Stellar Development Foundation.
     Data: <a href="https://horizon.stellar.org" rel="noopener">Horizon</a> SSE streams
     (<span style="font-family:var(--mono)">/ledgers</span>, <span style="font-family:var(--mono)">/payments</span>).
     Open source — see the repo linked from the README. No keys, no tracking, no backend.
@@ -156,7 +167,7 @@ function onLedger(r){
   const t=new Date(r.closed_at).getTime();
   const prev=ledgers[ledgers.length-1];
   ledgers.push({seq:r.sequence,tx,t}); if(ledgers.length>48)ledgers.shift();
-  $('seq').textContent='#'+fmt(r.sequence);
+  $('seq').classList.remove('skel');$('tps').classList.remove('skel');$('seq').textContent='#'+fmt(r.sequence);
   $('seq').classList.remove('flash');void $('seq').offsetWidth;$('seq').classList.add('flash');
   $('closed').textContent='closed '+new Date(t).toLocaleTimeString()+' · protocol '+r.protocol_version;
   $('txcount').textContent=fmt(tx);
@@ -188,16 +199,24 @@ function onPayment(p){
   li.innerHTML='<span class="who">'+short(p.from)+' → '+short(p.to)+'</span>'+
     '<span class="amt">'+(amt>=1000?fmt(Math.round(amt)):amt.toFixed(amt<1?4:2))+' '+asset+'</span>';
   const ul=$('payments');
-  if(ul.firstChild&&ul.firstChild.textContent==='listening…')ul.innerHTML='';
+  const pe=$('payEmpty');if(pe)pe.remove();
   ul.prepend(li);
   while(ul.children.length>9)ul.lastChild.remove();
 }
 
+let openStreams=0;
+function setConn(){
+  const pill=$('dot').parentElement;
+  if(openStreams>=2){pill.className='live ok';$('dot').classList.add('on');$('conn').textContent='● live · horizon.stellar.org';}
+  else if(openStreams===1){pill.className='live warn';$('dot').classList.remove('on');$('conn').textContent='partially connected — reconnecting…';}
+  else{pill.className='live warn';$('dot').classList.remove('on');$('conn').textContent='reconnecting to Horizon…';}
+}
 function stream(path,fn){
   const es=new EventSource('https://horizon.stellar.org'+path);
-  es.onopen=()=>{$('dot').classList.add('on');$('conn').textContent='live · horizon.stellar.org';};
+  let counted=false;
+  es.onopen=()=>{if(!counted){counted=true;openStreams++;}setConn();};
   es.onmessage=e=>{try{fn(JSON.parse(e.data));}catch(_){}};
-  es.onerror=()=>{$('conn').textContent='reconnecting…';};
+  es.onerror=()=>{if(counted){counted=false;openStreams--;}setConn();};
   return es;
 }
 
