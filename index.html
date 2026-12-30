@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thruput Pulse — Stellar, live</title>
+<meta name="description" content="A realtime pulse of the Stellar network: every ledger, every payment, as it lands. Built for Project Thruput.">
+<style>
+:root{
+  --bg:#07090f; --panel:#0d111c; --panel2:#111827; --line:#1e293b;
+  --ink:#e8eefc; --muted:#8b98b8; --accent:#5eead4; --accent2:#818cf8;
+  --warn:#fbbf24; --bad:#fb7185; --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(1100px 500px at 80% -10%,#16213f 0,var(--bg) 55%);color:var(--ink);
+  font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;min-height:100vh}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 56px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(30px,6vw,52px);letter-spacing:-.03em;line-height:1}
+h1 .pulse{color:var(--accent)}
+.sub{color:var(--muted);margin-top:8px;max-width:560px;line-height:1.5;font-size:15px}
+.live{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;color:var(--muted);
+  border:1px solid var(--line);border-radius:999px;padding:7px 13px;background:var(--panel)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+.dot.on{background:var(--accent);box-shadow:0 0 0 0 rgba(94,234,212,.6);animation:ping 1.6s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 9px rgba(94,234,212,0)}100%{box-shadow:0 0 0 0 rgba(94,234,212,0)}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:16px;padding:16px}
+.label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.big{font-family:var(--mono);font-size:clamp(22px,4vw,34px);margin-top:6px;font-weight:600}
+.small{color:var(--muted);font-size:12.5px;margin-top:4px;line-height:1.45}
+.flash{animation:flash .7s}
+@keyframes flash{0%{color:var(--accent)}100%{color:var(--ink)}}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:16px;padding:18px;margin-top:12px}
+.panel h2{font-size:15px;letter-spacing:.02em}
+.panel h2 span{color:var(--muted);font-weight:400;font-size:12.5px}
+canvas{width:100%;height:150px;display:block;margin-top:10px}
+.cols{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}
+ul{list-style:none;margin-top:10px}
+li{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-top:1px solid #16203a;
+  font-family:var(--mono);font-size:13px;animation:slide .45s}
+@keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}
+li .amt{color:var(--accent);white-space:nowrap}
+li .who{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:10px;border-radius:6px;background:#16203a;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .8s}
+.row{margin-top:16px}
+.row .lab{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px}
+.row .lab b{font-weight:600}
+.tag{font-size:10px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);
+  border-radius:999px;padding:2px 8px;color:var(--muted);vertical-align:2px}
+footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Thruput <span class="pulse">Pulse</span></h1>
+      <p class="sub">The Stellar network's heartbeat, live. Every ledger and payment below is
+      streaming from mainnet right now — no refresh, no mock data.</p>
+    </div>
+    <div class="live"><span class="dot" id="dot"></span><span id="conn">connecting to Horizon…</span></div>
+  </header>
+
+  <section class="grid">
+    <div class="card"><div class="label">Latest ledger</div><div class="big" id="seq">—</div>
+      <div class="small" id="closed">waiting for the next close…</div></div>
+    <div class="card"><div class="label">Transactions / ledger</div><div class="big" id="txcount">—</div>
+      <div class="small" id="ops">operations included</div></div>
+    <div class="card"><div class="label">Live throughput</div><div class="big" id="tps">—</div>
+      <div class="small">transactions per second, rolling average of recent ledgers</div></div>
+    <div class="card"><div class="label">Ledger close time</div><div class="big" id="closetime">—</div>
+      <div class="small">seconds between the last two ledgers</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Pulse <span>— transactions in each of the last 48 ledgers, newest on the right</span></h2>
+    <canvas id="chart" width="1000" height="150"></canvas>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>Payments landing now <span>— streamed from Horizon</span></h2>
+      <ul id="payments"><li><span class="who">listening…</span></li></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Why Thruput? <span>— honest numbers, labelled</span></h2>
+      <div class="row">
+        <div class="lab"><span>Stellar mainnet, right now <span class="tag">live</span></span><b id="liveTps">— tx/s</b></div>
+        <div class="bar"><i id="liveBar" style="width:2%;background:var(--accent)"></i></div>
+      </div>
+      <div class="row">
+        <div class="lab"><span>Project Thruput, 1 machine <span class="tag">benchmark</span></span><b>1.18M payments/s</b></div>
+        <div class="bar"><i style="width:17%;background:var(--accent2)"></i></div>
+      </div>
+      <div class="row">
+        <div class="lab"><span>Project Thruput, 8 machines <span class="tag">benchmark</span></span><b>7.02M payments/s</b></div>
+        <div class="bar"><i style="width:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))"></i></div>
+      </div>
+      <p class="small" style="margin-top:14px">Project Thruput is Stellar's experimental parallel
+      execution model, live on FutureNet: transactions in a block run side by side, even when they
+      touch the same state, with no per-transaction fee. The benchmark figures are the Stellar
+      Development Foundation's early validator measurements (October 2026), not mainnet capacity —
+      the live bar above is the real network, this second. The gap between them is the point:
+      compute that scales with hardware instead of rationing through fees.</p>
+    </section>
+  </div>
+
+  <footer>
+    Built in one night for <a href="https://x.com/Ash_CTX" rel="noopener">Ash</a>'s realtime-on-Stellar
+    call, on <a href="https://stellar.org" rel="noopener">Project Thruput</a> energy.
+    Data: <a href="https://horizon.stellar.org" rel="noopener">Horizon</a> SSE streams
+    (<span style="font-family:var(--mono)">/ledgers</span>, <span style="font-family:var(--mono)">/payments</span>).
+    Open source — see the repo linked from the README. No keys, no tracking, no backend.
+  </footer>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const short=a=>a?a.slice(0,4)+'…'+a.slice(-4):'?';
+const fmt=n=>n.toLocaleString('en-US');
+let ledgers=[], lastSeq=0;
+
+function draw(){
+  const c=$('chart'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+  if(ledgers.length<2)return;
+  const max=Math.max(...ledgers.map(l=>l.tx))*1.15||1;
+  const step=W/47;
+  ctx.beginPath();
+  ledgers.forEach((l,i)=>{
+    const x=i*step,y=H-8-(l.tx/max)*(H-24);
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  });
+  ctx.strokeStyle='#5eead4';ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.stroke();
+  ctx.lineTo((ledgers.length-1)*step,H);ctx.lineTo(0,H);ctx.closePath();
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'rgba(94,234,212,.28)');g.addColorStop(1,'rgba(94,234,212,0)');
+  ctx.fillStyle=g;ctx.fill();
+  const last=ledgers[ledgers.length-1];
+  ctx.beginPath();
+  ctx.arc((ledgers.length-1)*step,H-8-(last.tx/max)*(H-24),4.5,0,7);
+  ctx.fillStyle='#5eead4';ctx.fill();
+}
+
+function onLedger(r){
+  if(!r||typeof r.sequence!=='number'||r.sequence<=lastSeq)return; lastSeq=r.sequence;
+  const tx=r.successful_transaction_count+r.failed_transaction_count;
+  const t=new Date(r.closed_at).getTime();
+  const prev=ledgers[ledgers.length-1];
+  ledgers.push({seq:r.sequence,tx,t}); if(ledgers.length>48)ledgers.shift();
+  $('seq').textContent='#'+fmt(r.sequence);
+  $('seq').classList.remove('flash');void $('seq').offsetWidth;$('seq').classList.add('flash');
+  $('closed').textContent='closed '+new Date(t).toLocaleTimeString()+' · protocol '+r.protocol_version;
+  $('txcount').textContent=fmt(tx);
+  $('ops').textContent=fmt(r.operation_count)+' operations · '+fmt(r.failed_transaction_count)+' failed tx';
+  if(prev){
+    const dt=(t-prev.t)/1000;
+    if(dt>0)$('closetime').textContent=dt.toFixed(1)+'s';
+  }
+  const recent=ledgers.slice(-12);
+  if(recent.length>2){
+    const span=(recent[recent.length-1].t-recent[0].t)/1000;
+    const sum=recent.slice(1).reduce((a,l)=>a+l.tx,0);
+    if(span>0){
+      const tps=sum/span;
+      $('tps').textContent=fmt(Math.round(tps));
+      $('liveTps').textContent=fmt(Math.round(tps))+' tx/s';
+      $('liveBar').style.width=Math.max(1.5,Math.min(100,tps/7020000*100))+'%';
+    }
+  }
+  draw();
+}
+
+function onPayment(p){
+  if(!p||typeof p!=='object')return;
+  if(!['payment','path_payment_strict_send','path_payment_strict_receive'].includes(p.type))return;
+  const asset=p.asset_type==='native'?'XLM':(p.asset_code||'?');
+  const amt=parseFloat(p.amount);
+  const li=document.createElement('li');
+  li.innerHTML='<span class="who">'+short(p.from)+' → '+short(p.to)+'</span>'+
+    '<span class="amt">'+(amt>=1000?fmt(Math.round(amt)):amt.toFixed(amt<1?4:2))+' '+asset+'</span>';
+  const ul=$('payments');
+  if(ul.firstChild&&ul.firstChild.textContent==='listening…')ul.innerHTML='';
+  ul.prepend(li);
+  while(ul.children.length>9)ul.lastChild.remove();
+}
+
+function stream(path,fn){
+  const es=new EventSource('https://horizon.stellar.org'+path);
+  es.onopen=()=>{$('dot').classList.add('on');$('conn').textContent='live · horizon.stellar.org';};
+  es.onmessage=e=>{try{fn(JSON.parse(e.data));}catch(_){}};
+  es.onerror=()=>{$('conn').textContent='reconnecting…';};
+  return es;
+}
+
+// Seed the chart with recent history, then stream live.
+fetch('https://horizon.stellar.org/ledgers?order=desc&limit=30')
+  .then(r=>r.json())
+  .then(j=>{j._embedded.records.reverse().forEach(onLedger);})
+  .catch(()=>{})
+  .finally(()=>{
+    stream('/ledgers?cursor=now',onLedger);
+    stream('/payments?cursor=now',onPayment);
+  });
+</script>
+</body>
+</html>
